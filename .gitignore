@@ -1,3 +1,4 @@
 starter/readdata
 *.o
 test_attr
+test_rep_exact
