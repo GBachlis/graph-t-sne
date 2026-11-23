@@ -5,4 +5,4 @@ Z 7455345662.1556911
 m 8
 theta 0.5
 # beta.bin: n doubles. Fattr.bin, Frep.bin, grad.bin: 2n doubles,
-# ο κόμβος i στις θέσεις 2i, 2i+1. Little-endian, χωρίς επικεφαλίδα.
+# node i at positions 2i, 2i+1. Little-endian, no header.
