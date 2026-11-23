@@ -5,3 +5,4 @@ test_rep_exact
 test_prob
 test_tree
 test_rep
+tsne_seq

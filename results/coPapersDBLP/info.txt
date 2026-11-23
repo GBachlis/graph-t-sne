@@ -1,0 +1,8 @@
+graph coPapersDBLP
+n 540486
+nnz 30491458
+Z 37361176230.57795
+m 8
+theta 0.5
+# beta.bin: n doubles. Fattr.bin, Frep.bin, grad.bin: 2n doubles,
+# ο κόμβος i στις θέσεις 2i, 2i+1. Little-endian, χωρίς επικεφαλίδα.

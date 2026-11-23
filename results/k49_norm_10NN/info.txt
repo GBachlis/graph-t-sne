@@ -1,0 +1,8 @@
+graph k49_norm_10NN
+n 38547
+nnz 618158
+Z 73751155.085933149
+m 8
+theta 0.5
+# beta.bin: n doubles. Fattr.bin, Frep.bin, grad.bin: 2n doubles,
+# ο κόμβος i στις θέσεις 2i, 2i+1. Little-endian, χωρίς επικεφαλίδα.
