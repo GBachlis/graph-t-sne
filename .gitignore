@@ -6,3 +6,4 @@ test_prob
 test_tree
 test_rep
 tsne_seq
+exp_crossover

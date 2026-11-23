@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
@@ -24,7 +25,12 @@ int main(int argc, char **argv) {
   t = now() - t;
   double sx = 0, sy = 0;
   for (int64_t i = 0; i < S.n; i++) { sx += Frep[2 * i]; sy += Frep[2 * i + 1]; }
-  printf("%s: άμεση άπωση σε %.2f s | Z = %.6g (αναφορά %.6g, σχετ. σφάλμα %.2e) | σφάλμα Frep = %.2e | άθροισμα = (%.1e, %.1e)\n",
-         argv[1], t, Z, R.Z, fabs(Z - R.Z) / R.Z, rel_err(Frep, R.Frep, 2 * S.n), sx, sy);
+  const char *g = strrchr(argv[1], '/'); g = g ? g + 1 : argv[1];
+  printf("\n=== test_rep_exact: %s ===\n", g);
+  printf("  %-26s %12.4f s\n", "time (direct O(n^2))", t);
+  printf("  %-26s %12.6g    (reference %.6g)\n", "Z", Z, R.Z);
+  printf("  %-26s %12.2e    (expected: ~1e-4, the reference is B-H at theta 0.1)\n", "Z rel. error", fabs(Z - R.Z) / R.Z);
+  printf("  %-26s %12.2e    (expected: ~1e-4)\n", "F_rep rel. error", rel_err(Frep, R.Frep, 2 * S.n));
+  printf("  %-26s %12.1e %.1e   (expected: ~0)\n", "sum of all forces (x, y)", sx, sy);
   return 0;
 }

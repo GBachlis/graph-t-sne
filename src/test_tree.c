@@ -4,6 +4,7 @@
 #include "tree.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
@@ -18,7 +19,10 @@ int main(int argc, char **argv) {
   double t1 = now();
   tree_com(&T, S.Y0);
   double t2 = now();
-  printf("%s, m = %d: κατασκευή %.4f s, κέντρα μάζας %.4f s\n", argv[1], m, t1 - t0, t2 - t1);
+  const char *g = strrchr(argv[1], '/'); g = g ? g + 1 : argv[1];
+  printf("\n=== test_tree: %s (m = %d) ===\n", g, m);
+  printf("  %-26s %12.4f s\n", "time (tree build)", t1 - t0);
+  printf("  %-26s %12.4f s\n", "time (centers of mass)", t2 - t1);
   int64_t bad = tree_check(&T, S.Y0);
   tree_free(&T);
   return bad != 0;

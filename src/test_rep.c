@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
@@ -35,10 +36,14 @@ int main(int argc, char **argv) {
   double Z = compute_rep(&T, S.Y0, theta, Frep, &visits);
   double t3 = now();
 
-  printf("%s, m = %d, θ = %g: κατασκευή %.4f s, κέντρα μάζας %.4f s, διάσχιση %.4f s\n",
-         argv[1], m, theta, t1 - t0, t2 - t1, t3 - t2);
-  printf("  σφάλμα Z = %.2e | σφάλμα Frep = %.2e | κελιά ανά σημείο: %.0f\n",
-         fabs(Z - R.Z) / R.Z, rel_err(Frep, R.Frep, 2 * n), (double)visits / n);
+  const char *g = strrchr(argv[1], '/'); g = g ? g + 1 : argv[1];
+  printf("\n=== test_rep (Barnes-Hut): %s (m = %d, theta = %g) ===\n", g, m, theta);
+  printf("  %-26s %12.4f s\n", "time (tree build)", t1 - t0);
+  printf("  %-26s %12.4f s\n", "time (centers of mass)", t2 - t1);
+  printf("  %-26s %12.4f s\n", "time (B-H walk)", t3 - t2);
+  printf("  %-26s %12.2e    (limit: ~1e-2)\n", "Z rel. error", fabs(Z - R.Z) / R.Z);
+  printf("  %-26s %12.2e    (limit: ~1e-2)\n", "F_rep rel. error", rel_err(Frep, R.Frep, 2 * n));
+  printf("  %-26s %12.0f\n", "cells visited per point", (double)visits / n);
 
   if (n <= 50000) {                       /* έλεγχος: θ = 0 πρέπει να δίνει το άμεσο άθροισμα */
     double *F0 = malloc(2 * n * sizeof *F0), *Fe = malloc(2 * n * sizeof *Fe);
@@ -47,8 +52,11 @@ int main(int argc, char **argv) {
     double b = now();
     double Ze = compute_rep_exact(S.Y0, n, Fe);
     double c = now();
-    printf("  θ = 0 έναντι άμεσης: διαφορά Z = %.1e, διαφορά Frep = %.1e (χρόνοι %.2f s και %.2f s)\n",
-           fabs(Z0 - Ze) / Ze, rel_err(F0, Fe, 2 * n), b - a, c - b);
+    printf("  check: B-H with theta = 0 vs direct sum\n");
+    printf("  %-26s %12.1e    (expected: ~1e-14, round-off only)\n", "Z difference", fabs(Z0 - Ze) / Ze);
+    printf("  %-26s %12.1e    (expected: ~1e-14, round-off only)\n", "F_rep difference", rel_err(F0, Fe, 2 * n));
+    printf("  %-26s %12.4f s\n", "time (B-H, theta = 0)", b - a);
+    printf("  %-26s %12.4f s\n", "time (direct O(n^2))", c - b);
     free(F0); free(Fe);
   }
   tree_free(&T);

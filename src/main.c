@@ -24,7 +24,8 @@
 
 #define MAXREPS 101
 enum { PH_P, PH_ATTR, PH_BUILD, PH_COM, PH_WALK, NPH };   /* οι 5 φάσεις */
-static const char *phase_name[NPH] = {"P", "attr", "build", "com", "walk"};
+static const char *phase_name[NPH] = {"P (step 1)", "attraction (step 2)", "tree build (step 3a)",
+                                      "centers of mass (3a)", "B-H walk (step 3b)"};
 
 static double now(void) {
   struct timespec t;
@@ -62,7 +63,7 @@ static void save(const char *dir, const char *name, const double *x, int64_t len
 
 int main(int argc, char **argv) {
   if (argc < 2) {
-    fprintf(stderr, "χρήση: %s data/<graph> [m] [theta] [reps]\n", argv[0]);
+    fprintf(stderr, "usage: %s data/<graph> [m] [theta] [reps]\n", argv[0]);
     return 1;
   }
   graph_t W; state_t S; ref_t R;
@@ -118,12 +119,18 @@ int main(int argc, char **argv) {
   double ez = fabs(Z - R.Z) / R.Z;
   double cpp = (double)visits / n;
 
-  printf("%s: n = %lld, nnz = %lld, m = %d, θ = %g, reps = %d\n",
-         gname, (long long)n, (long long)W.nnz, m, theta, reps);
-  for (int p = 0; p < NPH; p++) printf("  t_%-6s = %9.4f s\n", phase_name[p], tm[p]);
-  printf("  σύνολο   = %9.4f s\n", total);
-  printf("  σφάλματα: β %.2e | Fattr %.2e | Frep %.2e | Z %.2e | κελιά ανά σημείο %.0f\n",
-         eb, ea, er, ez, cpp);
+  printf("\n=== tsne_seq: %s ===\n", gname);
+  printf("  n = %lld   nnz = %lld   m = %d   theta = %g   reps = %d\n\n",
+         (long long)n, (long long)W.nnz, m, theta, reps);
+  printf("  %-26s %12s\n", "phase", "time (s)");
+  for (int p = 0; p < NPH; p++) printf("  %-26s %12.4f\n", phase_name[p], tm[p]);
+  printf("  %-26s %12.4f\n\n", "total", total);
+  printf("  %-26s %12s    %s\n", "check vs reference", "error", "expected");
+  printf("  %-26s %12.2e    %s\n", "beta (max abs)", eb, "~1e-4 weighted, 0 unweighted");
+  printf("  %-26s %12.2e    %s\n", "F_attr (rel)", ea, "~1e-5 weighted, 0 unweighted");
+  printf("  %-26s %12.2e    %s\n", "F_rep (rel)", er, "<= ~1e-2");
+  printf("  %-26s %12.2e    %s\n", "Z (rel)", ez, "<= ~1e-2");
+  printf("  %-26s %12.0f\n", "cells visited per point", cpp);
 
   /* ---- αποθήκευση αποτελεσμάτων ---- */
   char dir[2048];
@@ -141,7 +148,7 @@ int main(int argc, char **argv) {
     fprintf(f, "graph %s\nn %lld\nnnz %lld\nZ %.17g\nm %d\ntheta %g\n", gname,
             (long long)n, (long long)W.nnz, Z, m, theta);
     fprintf(f, "# beta.bin: n doubles. Fattr.bin, Frep.bin, grad.bin: 2n doubles,\n"
-               "# ο κόμβος i στις θέσεις 2i, 2i+1. Little-endian, χωρίς επικεφαλίδα.\n");
+               "# node i at positions 2i, 2i+1. Little-endian, no header.\n");
     fclose(f);
   }
 

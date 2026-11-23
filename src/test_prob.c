@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
@@ -18,6 +19,10 @@ int main(int argc, char **argv) {
   double err = 0, sum = 0;
   for (int64_t i = 0; i < W.n; i++) err = fmax(err, fabs(beta[i] - R.beta[i]));
   for (int64_t k = 0; k < W.nnz; k++) sum += P[k];
-  printf("%s: P σε %.3f s | max|β - β_ref| = %.2e | Σ p_ij = %.12f (πρέπει 1)\n", argv[1], t, err, sum);
+  const char *g = strrchr(argv[1], '/'); g = g ? g + 1 : argv[1];
+  printf("\n=== test_prob: %s ===\n", g);
+  printf("  %-26s %12.4f s\n", "time (P)", t);
+  printf("  %-26s %12.2e    (expected: ~1e-4 weighted, 0 unweighted)\n", "max |beta - beta_ref|", err);
+  printf("  %-26s %12.10f    (expected: 1)\n", "sum of all p_ij", sum);
   return 0;
 }

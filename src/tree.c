@@ -134,8 +134,10 @@ int64_t tree_check(const tree_t *T, const double *Y) {
   for (int64_t i = 0; i < T->n; i++) { mx += Y[2 * i]; my += Y[2 * i + 1]; }
   mx /= T->n; my /= T->n;
   if (fabs(mx - T->nodes[0].comx) > 1e-9 * (1 + fabs(mx)) || fabs(my - T->nodes[0].comy) > 1e-9 * (1 + fabs(my))) bad++;
-  printf("  δέντρο: %lld κελιά, %lld φύλλα, %lld σημεία στα φύλλα, προβλήματα: %lld\n",
-         (long long)T->count, (long long)leaves, (long long)in_leaves, (long long)bad);
+  printf("  %-26s %12lld\n", "cells", (long long)T->count);
+  printf("  %-26s %12lld\n", "leaves", (long long)leaves);
+  printf("  %-26s %12lld    (expected: n = %lld)\n", "points in leaves", (long long)in_leaves, (long long)T->n);
+  printf("  %-26s %12lld    (expected: 0)\n", "problems found", (long long)bad);
   return bad;
 }
 

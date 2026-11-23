@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
@@ -27,7 +28,10 @@ int main(int argc, char **argv) {
   t = now() - t;
   double sx = 0, sy = 0;   /* το άθροισμα όλων των δυνάμεων έλξης: πρέπει να είναι ~0 */
   for (int64_t i = 0; i < W.n; i++) { sx += Fattr[2 * i]; sy += Fattr[2 * i + 1]; }
-  printf("%s: έλξη σε %.4f s | σφάλμα Fattr = %.2e | άθροισμα δυνάμεων = (%.1e, %.1e)\n",
-         argv[1], t, rel_err(Fattr, R.Fattr, 2 * W.n), sx, sy);
+  const char *g = strrchr(argv[1], '/'); g = g ? g + 1 : argv[1];
+  printf("\n=== test_attr: %s ===\n", g);
+  printf("  %-26s %12.4f s\n", "time (attraction)", t);
+  printf("  %-26s %12.2e    (expected: ~1e-5 weighted, 0 unweighted)\n", "F_attr rel. error", rel_err(Fattr, R.Fattr, 2 * W.n));
+  printf("  %-26s %12.1e %.1e   (expected: ~0)\n", "sum of all forces (x, y)", sx, sy);
   return 0;
 }
