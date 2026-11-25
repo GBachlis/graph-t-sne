@@ -8,3 +8,4 @@ test_rep
 tsne_seq
 exp_crossover
 tsne_omp
+tsne_cilk
