@@ -1,13 +1,13 @@
-/* main.c -- Σειριακό πρόγραμμα: μία κλίση του t-SNE για έναν γράφο.
+/* main.c -- Σειριακή έκδοση: μία κλίση του t-SNE για έναν γράφο.
  *
  * Χρήση: ./tsne_seq data/<graph> [m] [theta] [reps]
- *   m     : χωρητικότητα φύλλου του quadtree (προεπιλογή 8)
+ *   m     : χωρητικότητα φύλλου του quadtree (προεπιλογή 16, από τα πειράματα)
  *   theta : παράμετρος Barnes–Hut (προεπιλογή: από το -Y0.mat, δηλαδή 0.5)
  *   reps  : πόσες φορές να τρέξει κάθε φάση· κρατάμε τη διάμεσο (προεπιλογή 1)
  *
  * Γράφει:
- *   results/<graph>/beta.bin, Fattr.bin, Frep.bin, grad.bin  (σκέτοι doubles)
- *   results/<graph>/info.txt                                 (Z, παράμετροι, διάταξη)
+ *   results/<version>/<graph>/beta.bin, Fattr.bin, Frep.bin, grad.bin  (σκέτοι doubles)
+ *   results/<version>/<graph>/info.txt                                 (Z, παράμετροι, διάταξη)
  *   μία γραμμή στο results/timings.csv                       (χρόνοι και σφάλματα)
  */
 #include "data.h"
@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
   }
   graph_t W; state_t S; ref_t R;
   if (read_graph(argv[1], &W) || read_state(argv[1], &S) || read_ref(argv[1], &R)) return 1;
-  int m = argc > 2 ? atoi(argv[2]) : 8;
+  int m = argc > 2 ? atoi(argv[2]) : 16;
   double theta = argc > 3 ? atof(argv[3]) : S.theta;
   int reps = argc > 4 ? atoi(argv[4]) : 1;
   if (reps < 1) reps = 1;
@@ -76,6 +76,8 @@ int main(int argc, char **argv) {
   int64_t n = W.n;
   const char *gname = strrchr(argv[1], '/');          /* "data/k49_norm_10NN" -> "k49_norm_10NN" */
   gname = gname ? gname + 1 : argv[1];
+  const char *version = "seq";                       /* ποια έκδοση είμαστε */
+  int threads = 1;
 
   double *beta  = malloc(n * sizeof *beta);
   double *P     = malloc(W.nnz * sizeof *P);
@@ -119,9 +121,9 @@ int main(int argc, char **argv) {
   double ez = fabs(Z - R.Z) / R.Z;
   double cpp = (double)visits / n;
 
-  printf("\n=== tsne_seq: %s ===\n", gname);
-  printf("  n = %lld   nnz = %lld   m = %d   theta = %g   reps = %d\n\n",
-         (long long)n, (long long)W.nnz, m, theta, reps);
+  printf("\n=== tsne_%s: %s ===\n", version, gname);
+  printf("  n = %lld   nnz = %lld   m = %d   theta = %g   reps = %d   threads = %d\n\n",
+         (long long)n, (long long)W.nnz, m, theta, reps, threads);
   printf("  %-26s %12s\n", "phase", "time (s)");
   for (int p = 0; p < NPH; p++) printf("  %-26s %12.4f\n", phase_name[p], tm[p]);
   printf("  %-26s %12.4f\n\n", "total", total);
@@ -135,7 +137,9 @@ int main(int argc, char **argv) {
   /* ---- αποθήκευση αποτελεσμάτων ---- */
   char dir[2048];
   mkdir("results", 0755);
-  snprintf(dir, sizeof dir, "results/%s", gname);
+  snprintf(dir, sizeof dir, "results/%s", version);
+  mkdir(dir, 0755);
+  snprintf(dir, sizeof dir, "results/%s/%s", version, gname);
   mkdir(dir, 0755);
   save(dir, "beta", beta, n);
   save(dir, "Fattr", Fattr, 2 * n);
@@ -162,8 +166,8 @@ int main(int argc, char **argv) {
     if (fresh)
       fprintf(f, "graph,n,nnz,version,threads,theta,m,reps,t_P,t_attr,t_build,t_com,t_walk,"
                  "t_total,err_beta,err_attr,err_rep,err_Z,cells_per_point\n");
-    fprintf(f, "%s,%lld,%lld,seq,1,%g,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.3e,%.3e,%.3e,%.3e,%.1f\n",
-            gname, (long long)n, (long long)W.nnz, theta, m, reps,
+    fprintf(f, "%s,%lld,%lld,%s,%d,%g,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.3e,%.3e,%.3e,%.3e,%.1f\n",
+            gname, (long long)n, (long long)W.nnz, version, threads, theta, m, reps,
             tm[PH_P], tm[PH_ATTR], tm[PH_BUILD], tm[PH_COM], tm[PH_WALK], total,
             eb, ea, er, ez, cpp);
     fclose(f);
