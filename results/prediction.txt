@@ -1,0 +1,42 @@
+Prediction for coPapersDBLP, written BEFORE running it on this machine
+(AMD EPYC 7763, 2 cores x 2 hardware threads), from the part1 runs of
+k49_norm_10NN and com-Amazon (OpenMP, m = 16, theta = 0.5, median of 5 reps).
+
+Graphs:            n          nnz        avg degree   weights
+  k49_norm_10NN    38,547     618,158    16.0         weighted
+  com-Amazon       334,863    1,851,744  5.5          unweighted
+  coPapersDBLP     540,486    30,491,458 56.4         unweighted (degrees 1 .. 3,299)
+
+Model for each phase (sequential cost), taken from com-Amazon, because it is
+the large graph and, like DBLP, unweighted:
+  P            ~ nnz        46 ns per edge  (unweighted rows: no bisection;
+                                             k49 costs 164 ns/edge because it bisects)
+  attraction   ~ nnz        4.5 ns per edge (k49: 2.8 ns, its Y fits in cache)
+  tree build   ~ n log n    61 ns per point at Amazon's size
+  centers      ~ n          3.9 ns per point
+  B-H walk     ~ n x (cells visited per point) x 12.1 ns per cell
+               cells visited per point grows like log n:
+               k49 359, Amazon 529  ->  DBLP ~ 567
+
+Speedup per phase: the one measured on com-Amazon (OpenMP, p = 2 and p = 4).
+
+Predicted times (s):
+  phase          p = 1     p = 2     p = 4
+  P              1.41      0.71      0.50
+  attraction     0.138     0.076     0.068
+  tree build     0.034     0.029     0.029
+  centers        0.0021    0.0016    0.0013
+  B-H walk       3.70      1.77      1.36
+  total          5.29      2.58      1.96
+
+What could make the measurement differ (written before measuring):
+  - DBLP's degrees range from 1 to 3,299: rows of very different cost in P and
+    in the attraction (load imbalance), and the binary search in the
+    symmetrization costs log(degree), larger than on Amazon.
+  - n is larger: Y and the tree fit less well in the cache, so each visited
+    cell may cost more than 12.1 ns.
+  - The positions Y0 of DBLP may cluster differently from Amazon's, which
+    changes the tree depth and the cells visited per point. We already know,
+    from the bug we fixed during development, that DBLP's Y0 has many
+    identical points (244,139 copies): they end in leaves early, so the tree
+    may be smaller and cheaper to build than the model says.
