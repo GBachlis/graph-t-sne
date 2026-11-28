@@ -9,3 +9,4 @@ tsne_seq
 exp_crossover
 tsne_omp
 tsne_cilk
+tsne_pth
