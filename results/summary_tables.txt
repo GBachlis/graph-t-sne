@@ -1,0 +1,73 @@
+Machine: see results/machine.txt
+
+Main runs: m = 16, theta = 0.5, median of 5 repetitions, times in seconds.
+
+== k49_norm_10NN   n = 38,547   edges = 618,158
+  version    p          P attraction      build    centers       walk      total  speedup
+  seq        1     0.1012     0.0017     0.0019     0.0001     0.1415     0.2465     1.00
+  OpenMP     1     0.0990     0.0017     0.0020     0.0001     0.1452     0.2480     0.99
+  OpenMP     2     0.0556     0.0009     0.0015     0.0001     0.0719     0.1300     1.90
+  OpenMP     4     0.0418     0.0009     0.0017     0.0001     0.0603     0.1048     2.35
+  OpenCilk   1     0.1006     0.0020     0.0014     0.0001     0.1376     0.2418     1.02
+  OpenCilk   2     0.0514     0.0010     0.0011     0.0001     0.0695     0.1230     2.00
+  OpenCilk   4     0.0390     0.0009     0.0011     0.0001     0.0511     0.0922     2.67
+  Pthreads   1     0.0977     0.0017     0.0020     0.0001     0.1433     0.2449     1.01
+  Pthreads   2     0.0488     0.0010     0.0016     0.0001     0.0770     0.1285     1.92
+  Pthreads   4     0.0399     0.0009     0.0014     0.0002     0.0542     0.0966     2.55
+
+== com-Amazon   n = 334,863   edges = 1,851,744
+  version    p          P attraction      build    centers       walk      total  speedup
+  seq        1     0.0857     0.0084     0.0203     0.0013     2.1411     2.2569     1.00
+  OpenMP     1     0.0878     0.0083     0.0202     0.0012     2.1081     2.2256     1.01
+  OpenMP     2     0.0431     0.0046     0.0171     0.0010     1.0218     1.0877     2.07
+  OpenMP     4     0.0306     0.0041     0.0175     0.0008     0.7878     0.8407     2.68
+  OpenCilk   1     0.0943     0.0087     0.0160     0.0013     1.8903     2.0106     1.12
+  OpenCilk   2     0.0432     0.0046     0.0124     0.0008     0.9612     1.0222     2.21
+  OpenCilk   4     0.0345     0.0044     0.0114     0.0009     0.7304     0.7816     2.89
+  Pthreads   1     0.0922     0.0082     0.0200     0.0012     2.0742     2.1957     1.03
+  Pthreads   2     0.0492     0.0045     0.0166     0.0010     0.9791     1.0503     2.15
+  Pthreads   4     0.0345     0.0047     0.0162     0.0009     0.7941     0.8505     2.65
+
+== coPapersDBLP   n = 540,486   edges = 30,491,458
+  version    p          P attraction      build    centers       walk      total  speedup
+  seq        1     1.4047     0.0628     0.0434     0.0039     2.7906     4.3054     1.00
+  OpenMP     1     1.3872     0.0634     0.0422     0.0031     2.7946     4.2905     1.00
+  OpenMP     2     0.7372     0.0316     0.0435     0.0023     1.3215     2.1361     2.02
+  OpenMP     4     0.5209     0.0266     0.0375     0.0018     1.0402     1.6270     2.65
+  OpenCilk   1     1.3895     0.0748     0.0377     0.0036     2.6235     4.1292     1.04
+  OpenCilk   2     0.7177     0.0377     0.0328     0.0023     1.1908     1.9812     2.17
+  OpenCilk   4     0.5038     0.0325     0.0279     0.0015     0.9600     1.5258     2.82
+  Pthreads   1     1.4363     0.0644     0.0439     0.0036     2.7619     4.3101     1.00
+  Pthreads   2     0.7607     0.0322     0.0386     0.0025     1.3174     2.1515     2.00
+  Pthreads   4     0.5660     0.0263     0.0342     0.0019     1.0695     1.6979     2.54
+
+== Speedup of each phase (sequential time / parallel time)
+  k49     OpenMP    p=2  P 1.82  attr 1.93  build 1.27  com 1.55  walk 1.97  total 1.90
+  k49     OpenMP    p=4  P 2.42  attr 1.97  build 1.12  com 1.73  walk 2.34  total 2.35
+  k49     OpenCilk  p=2  P 1.97  attr 1.67  build 1.78  com 1.84  walk 2.04  total 2.00
+  k49     OpenCilk  p=4  P 2.59  attr 1.82  build 1.79  com 2.16  walk 2.77  total 2.67
+  k49     Pthreads  p=2  P 2.08  attr 1.79  build 1.23  com 1.14  walk 1.84  total 1.92
+  k49     Pthreads  p=4  P 2.54  attr 1.89  build 1.33  com 0.93  walk 2.61  total 2.55
+  Amazon  OpenMP    p=2  P 1.99  attr 1.84  build 1.18  com 1.27  walk 2.10  total 2.07
+  Amazon  OpenMP    p=4  P 2.80  attr 2.06  build 1.16  com 1.64  walk 2.72  total 2.68
+  Amazon  OpenCilk  p=2  P 1.99  attr 1.85  build 1.63  com 1.66  walk 2.23  total 2.21
+  Amazon  OpenCilk  p=4  P 2.49  attr 1.90  build 1.78  com 1.47  walk 2.93  total 2.89
+  Amazon  Pthreads  p=2  P 1.74  attr 1.86  build 1.22  com 1.38  walk 2.19  total 2.15
+  Amazon  Pthreads  p=4  P 2.48  attr 1.78  build 1.25  com 1.48  walk 2.70  total 2.65
+  DBLP    OpenMP    p=2  P 1.91  attr 1.98  build 1.00  com 1.67  walk 2.11  total 2.02
+  DBLP    OpenMP    p=4  P 2.70  attr 2.36  build 1.16  com 2.13  walk 2.68  total 2.65
+  DBLP    OpenCilk  p=2  P 1.96  attr 1.67  build 1.32  com 1.71  walk 2.34  total 2.17
+  DBLP    OpenCilk  p=4  P 2.79  attr 1.93  build 1.55  com 2.53  walk 2.91  total 2.82
+  DBLP    Pthreads  p=2  P 1.85  attr 1.95  build 1.12  com 1.55  walk 2.12  total 2.00
+  DBLP    Pthreads  p=4  P 2.48  attr 2.38  build 1.27  com 2.03  walk 2.61  total 2.54
+
+== Sequential cost per unit (what the prediction used)
+  k49      P  163.8 ns/edge   attraction  2.78 ns/edge   build  49.7 ns/point   walk  10.2 ns/cell   cells/point 359
+  Amazon   P   46.3 ns/edge   attraction  4.55 ns/edge   build  60.5 ns/point   walk  12.1 ns/cell   cells/point 529
+  DBLP     P   46.1 ns/edge   attraction  2.06 ns/edge   build  80.3 ns/point   walk   9.2 ns/cell   cells/point 561
+
+== Direct O(n^2) vs Barnes-Hut on k49
+  sequential      direct is faster below n ~    356;   at n = 38,547: Barnes-Hut 18.2x faster
+  OpenMP p = 1    direct is faster below n ~    368;   at n = 38,547: Barnes-Hut 17.8x faster
+  OpenMP p = 2    direct is faster below n ~    463;   at n = 38,547: Barnes-Hut 17.4x faster
+  OpenMP p = 4    direct is faster below n ~    648;   at n = 38,547: Barnes-Hut 23.9x faster

@@ -5,6 +5,7 @@
 #   tsne_cilk      OpenCilk           από τον φάκελο srccl/
 #   tsne_pth       Pthreads           από τον φάκελο srcpt/
 #   exp_crossover  πείραμα: άμεση άπωση έναντι Barnes-Hut (σειριακό, από src/)
+#   exp_crossover_omp  το ίδιο πείραμα, παράλληλο με OpenMP (από srcmp/)
 #
 # Τρέξιμο:  ./tsne_seq data/k49_norm_10NN [m] [theta] [reps]
 #           OMP_NUM_THREADS=2 ./tsne_omp data/k49_norm_10NN [m] [theta] [reps]
@@ -24,7 +25,7 @@ CILK_H  = srccl/probcl.h srccl/attrcl.h srccl/treecl.h srccl/repcl.h starter/dat
 PTH     = srcpt/mainpt.c srcpt/probpt.c srcpt/attrpt.c srcpt/treept.c srcpt/reppt.c srcpt/parpt.c starter/data.c
 PTH_H   = srcpt/probpt.h srcpt/attrpt.h srcpt/treept.h srcpt/reppt.h srcpt/parpt.h starter/data.h
 
-all: tsne_seq tsne_omp tsne_cilk tsne_pth exp_crossover
+all: tsne_seq tsne_omp tsne_cilk tsne_pth exp_crossover exp_crossover_omp
 
 tsne_seq: $(SEQ) $(SEQ_H)
 	$(CC) $(CFLAGS) -Isrc -Istarter -o $@ $(SEQ) $(LDLIBS)
@@ -41,7 +42,10 @@ tsne_pth: $(PTH) $(PTH_H)
 exp_crossover: src/exp_crossover.c src/tree.c src/rep.c starter/data.c $(SEQ_H)
 	$(CC) $(CFLAGS) -Isrc -Istarter -o $@ src/exp_crossover.c src/tree.c src/rep.c starter/data.c $(LDLIBS)
 
+exp_crossover_omp: srcmp/exp_crossovermp.c srcmp/treemp.c srcmp/repmp.c starter/data.c $(OMP_H)
+	$(CC) $(CFLAGS) -fopenmp -Isrcmp -Istarter -o $@ srcmp/exp_crossovermp.c srcmp/treemp.c srcmp/repmp.c starter/data.c $(LDLIBS)
+
 clean:
-	rm -f tsne_seq tsne_omp tsne_cilk tsne_pth exp_crossover
+	rm -f tsne_seq tsne_omp tsne_cilk tsne_pth exp_crossover exp_crossover_omp
 
 .PHONY: all clean
