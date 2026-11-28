@@ -1,0 +1,8 @@
+graph coPapersDBLP
+n 540486
+nnz 30491458
+Z 37361174487.724564
+m 16
+theta 0.5
+# beta.bin: n doubles. Fattr.bin, Frep.bin, grad.bin: 2n doubles,
+# node i at positions 2i, 2i+1. Little-endian, no header.
