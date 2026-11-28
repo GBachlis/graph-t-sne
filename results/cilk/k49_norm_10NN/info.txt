@@ -1,7 +1,7 @@
 graph k49_norm_10NN
 n 38547
 nnz 618158
-Z 73749325.573837608
+Z 73749325.57383734
 m 16
 theta 0.5
 # beta.bin: n doubles. Fattr.bin, Frep.bin, grad.bin: 2n doubles,

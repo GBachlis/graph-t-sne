@@ -1,7 +1,7 @@
 graph com-Amazon
 n 334863
 nnz 1851744
-Z 7455340607.3978281
+Z 7455340607.3978329
 m 16
 theta 0.5
 # beta.bin: n doubles. Fattr.bin, Frep.bin, grad.bin: 2n doubles,
