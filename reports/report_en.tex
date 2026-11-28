@@ -24,10 +24,11 @@
 \setlength{\textfloatsep}{8pt plus 2pt minus 2pt}\setlength{\floatsep}{6pt plus 2pt minus 2pt}
 \graphicspath{{../figures/}{figures/}}
 \newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\head}[1]{\par\smallskip\textbf{#1}\par}
 
 \title{\vspace{-1.2cm}\textbf{Graph t-SNE: one gradient on large sparse graphs}\\[2pt]
 \large Parallel and Distributed Systems 2026, Homework 1}
-\author{Anastasia-Ioanna Papalazarou, AEM 11323\\
+\author{Bachlis Georgios, AEM 11297\\
 \small Code and data: \url{https://github.com/GBachlis/graph-t-sne}}
 \date{\vspace{-0.6cm}}
 
@@ -39,60 +40,76 @@
 \section{Problem and setup}
 t-SNE places node $i$ of a graph at a point $y_i\in\mathbb{R}^2$ and minimizes the KL divergence between
 the affinities $P$ of the graph and the affinities $q_{ij}=w_{ij}/Z$ of the points, where
-$w_{ij}=(1+\|y_i-y_j\|^2)^{-1}$ and $Z=\sum_{k\neq l}w_{kl}$. Its gradient splits in two:
+$w_{ij}=(1+\|y_i-y_j\|^2)^{-1}$ and $Z=\sum_{k\neq l}w_{kl}$. The gradient splits into two parts:
 \[
 \frac{\partial\,\mathrm{KL}}{\partial y_i}=4\Big(\underbrace{\textstyle\sum_{j} p_{ij}\,w_{ij}(y_i-y_j)}_{F_{\mathrm{attr},i}\text{: edges only}}
 \;-\;\underbrace{\tfrac{1}{Z}\textstyle\sum_{j\neq i} w_{ij}^2(y_i-y_j)}_{F_{\mathrm{rep},i}\text{: all pairs}}\Big).
 \]
-It splits because $\log q_{ij}=\log w_{ij}-\log Z$ and $\sum p_{ij}=1$, so
-$\mathrm{KL}=\sum p_{ij}\log p_{ij}-\sum p_{ij}\log w_{ij}+\log Z$: the middle term is weighted by $p_{ij}$, which is zero off the edges,
-and gives the attraction; the last term does not involve $P$ at all, and $Z$ sums over all pairs, so it gives the repulsion.
-$P$ is non-zero only on the edges, so the attraction is a sparse $\times$ dense product with cost $O(\mathrm{nnz})$.
-The repulsion involves all $n^2$ pairs; a quadtree and Barnes--Hut reduce it to about $O(n\log n)$.
-
-\textbf{Graphs.} \code{k49\_norm\_10NN}: $n=38{,}547$, 618{,}158 edges, weighted.
-\code{com-Amazon}: $n=334{,}863$, 1{,}851{,}744 edges, unweighted.
-\code{coPapersDBLP}: $n=540{,}486$, 30{,}491{,}458 edges, unweighted, degrees from 1 to 3{,}299.
-
-\textbf{Machine.} GitHub Codespace, AMD EPYC 7763, \textbf{2 physical cores $\times$ 2 hardware threads} (4 logical CPUs),
-15\,GiB memory. gcc 13.3 for the sequential, OpenMP and Pthreads versions; OpenCilk 3.0 (clang) for OpenCilk;
-all with \code{-O3}. Every time is the median of 5 runs of each phase; the file reading is not timed.
+\head{Why the gradient splits}
+\begin{itemize}
+\item Since $\log q_{ij}=\log w_{ij}-\log Z$ and $\sum p_{ij}=1$, the objective is
+$\mathrm{KL}=\sum p_{ij}\log p_{ij}-\sum p_{ij}\log w_{ij}+\log Z$.
+\item The middle term is weighted by $p_{ij}$, which is zero off the edges: it gives the \emph{attraction}, a sparse $\times$ dense product with cost $O(\mathrm{nnz})$.
+\item The last term does not involve $P$ at all, and $Z$ sums over all $n^2$ pairs: it gives the \emph{repulsion}, which a quadtree and Barnes--Hut reduce to about $O(n\log n)$.
+\end{itemize}
+\head{Graphs}
+\begin{itemize}
+\item \code{k49\_norm\_10NN}: $n=38{,}547$, 618{,}158 edges, weighted.
+\item \code{com-Amazon}: $n=334{,}863$, 1{,}851{,}744 edges, unweighted.
+\item \code{coPapersDBLP}: $n=540{,}486$, 30{,}491{,}458 edges, unweighted, degrees from 1 to 3{,}299.
+\end{itemize}
+\head{Machine and measurement}
+\begin{itemize}
+\item GitHub Codespace, AMD EPYC 7763, \textbf{2 physical cores $\times$ 2 hardware threads} (4 logical CPUs), 15\,GiB memory.
+\item Compilers: gcc 13.3 for the sequential, OpenMP and Pthreads versions; OpenCilk 3.0 (clang) for OpenCilk; all with \code{-O3}.
+\item Every time is the median of 5 runs of each phase; the reading of the files is not timed.
+\end{itemize}
 
 %-------------------------------------------------------------------------------
 \section{Data structures and algorithms}
-\textbf{Graph and $P$.} $W$ is kept in CSC (\code{colptr}, \code{row}, \code{val}); the neighbors of $i$ are at
-positions $k\in[\code{colptr}[i],\code{colptr}[i{+}1])$. $P$ is stored in an array aligned with \code{val}: $P[k]$ belongs to
-the same edge as \code{val}[k], so no second sparse structure is needed. For each row, $\beta_i$ is found by bisection
-so that the entropy of $p_{\cdot|i}\propto(w_{ij}/w_{\max})^{\beta_i}$ equals $\log\min(u,d_i)$, $u=10$
-(first doubling an upper bound, then bisection to $|H-H^*|<10^{-5}$; dividing by $w_{\max}$ keeps every power $\le1$, so nothing overflows).
-A row with all weights equal, or with $d_i\le u$, is uniform for every $\beta$, so we skip the bisection and set $\beta_i=0$.
-Symmetrization $p_{ij}=(p_{j|i}+p_{i|j})/2n$ finds $p_{i|j}$ by binary search in the sorted row $j$.
-
-\textbf{Attraction.} One loop over the rows, and inside it over the edges $k$ of the row: read $P[k]$ and $y_j$, accumulate
-$P[k]\,w_{ij}(y_i-y_j)$ in two registers, write $F_{\mathrm{attr},i}$ once. Each row writes only its own output.
-
-\textbf{Quadtree.} Adaptive, stored in arrays. All cells live in one growable array of \code{node\_t}
-(center, half-side $h$, range \code{[start,end)}, 4 child indices, center of mass); children are \emph{indices}, not pointers,
-so the array can be reallocated while it grows. One permutation \code{perm} of the points keeps the points of every cell
-contiguous, in \code{perm[start..end)}. A cell with more than $m=16$ points is split by a counting sort of its range into
-the 4 quadrants (count, prefix sums, scatter into \code{tmp}, copy back), and the recursion continues in each non-empty
-child. A cell whose points are all identical becomes a leaf (see Section~\ref{sec:bug}); the depth is capped at 50.
-The centers of mass are a separate post-order pass: a leaf averages its points, an internal cell the centers of its
-children weighted by their point counts.
-
-\textbf{Barnes--Hut walk.} For each point, an explicit stack (at most $4\cdot50+4$ entries) starts at the root.
-A cell is used as one body of $N$ points if its diagonal is small compared to the distance $d$ to its center of mass,
-$8h^2<\theta^2d^2$, adding $N w$ to $Z_i$ and $N w^2(y_i-y_{\mathrm{com}})$ to the force; otherwise its children are pushed, or,
-in a leaf, its points are summed one by one, skipping the point itself. $Z=\sum_i Z_i$, and $F_{\mathrm{rep}}$ is divided by $Z$
-at the end. With $\theta=0.5$ a point visits 359 (k49), 529 (Amazon) and 561 (DBLP) cells, instead of $n$ points.
-\textbf{Cost.} Each level of the tree passes once over every point (the counting sorts), so the build costs $O(n\cdot\text{depth})$,
-about $O(n\log n)$ unless the points cluster; the centers of mass cost $O(\text{cells})=O(n/m)$. A walk visits about $O(\log n/\theta^2)$ cells,
-so the walk costs about $O(n\log n/\theta^2)$ instead of $O(n^2)$: a smaller $\theta$ opens more cells (more accurate, slower), a larger $m$
-makes the tree shallower but every opened leaf costs up to $m$ direct terms.
-
-\textbf{Correctness.} The four versions agree: $\beta$ and $F_{\mathrm{attr}}$ are bit-identical, and $F_{\mathrm{rep}}$, $Z$ and the
-gradient differ by $\le5\cdot10^{-14}$ (only the order of the sums changes). Against the reference, the error in
-$F_{\mathrm{rep}}$ is $8.1\cdot10^{-3}$ (k49, Amazon) and $5.9\cdot10^{-3}$ (DBLP), and in $Z$ at most $5.1\cdot10^{-3}$.
+\head{Graph and $P$}
+\begin{itemize}
+\item $W$ is kept in CSC format (\code{colptr}, \code{row}, \code{val}); the neighbors of $i$ are at positions $k\in[\code{colptr}[i],\code{colptr}[i{+}1])$.
+\item $P$ is stored in an array aligned with \code{val}: $P[k]$ belongs to the same edge as \code{val}[k], so no second sparse structure is needed.
+\item For each row, $\beta_i$ is found by bisection, so that the entropy of $p_{\cdot|i}\propto(w_{ij}/w_{\max})^{\beta_i}$ equals $\log\min(u,d_i)$, with $u=10$.
+An upper bound is first found by doubling, and the bisection stops when $|H-H^*|<10^{-5}$. The division by $w_{\max}$ keeps every power $\le1$, so nothing overflows.
+\item A row with all weights equal, or with $d_i\le u$, is uniform for every $\beta$; the bisection is then skipped and $\beta_i=0$.
+\item In the symmetrization $p_{ij}=(p_{j|i}+p_{i|j})/2n$, the value $p_{i|j}$ is found by binary search in the sorted row $j$.
+\end{itemize}
+\head{Attraction}
+\begin{itemize}
+\item One loop over the rows and, inside it, over the edges $k$ of the row: $P[k]$ and $y_j$ are read, $P[k]\,w_{ij}(y_i-y_j)$ is accumulated in two registers, and $F_{\mathrm{attr},i}$ is written once.
+\item Each row writes only its own output.
+\end{itemize}
+\head{Quadtree}
+\begin{itemize}
+\item Adaptive, stored in arrays. All cells live in one growable array of \code{node\_t} (center, half-side $h$, range \code{[start,end)}, 4 child indices, center of mass).
+\item Children are stored as \emph{indices}, not pointers, so the array can be reallocated while it grows.
+\item One permutation \code{perm} of the points keeps the points of every cell contiguous, in \code{perm[start..end)}.
+\item A cell with more than $m=16$ points is split by a counting sort of its range into the 4 quadrants (count, prefix sums, scatter into \code{tmp}, copy back), and the recursion continues in each non-empty child.
+\item A cell whose points are all identical becomes a leaf (Section~\ref{sec:bug}); the depth is capped at 50.
+\item The centers of mass are computed in a separate post-order pass: a leaf averages its points, and an internal cell the centers of its children, weighted by their point counts.
+\end{itemize}
+\head{Barnes--Hut walk}
+\begin{itemize}
+\item For each point, an explicit stack (at most $4\cdot50+4$ entries) starts at the root.
+\item A cell is used as one body of $N$ points if its diagonal is small compared to the distance $d$ to its center of mass, $8h^2<\theta^2d^2$; it then adds $N w$ to $Z_i$ and $N w^2(y_i-y_{\mathrm{com}})$ to the force.
+\item Otherwise its children are pushed or, in a leaf, its points are summed one by one, the point itself excluded.
+\item $Z=\sum_i Z_i$, and $F_{\mathrm{rep}}$ is divided by $Z$ at the end.
+\item With $\theta=0.5$, a point visits 359 (k49), 529 (Amazon) and 561 (DBLP) cells, instead of $n$ points.
+\end{itemize}
+\head{Cost}
+\begin{itemize}
+\item Each level of the tree passes once over every point (the counting sorts), so the build costs $O(n\cdot\text{depth})$, about $O(n\log n)$ unless the points cluster.
+\item The centers of mass cost $O(\text{cells})=O(n/m)$.
+\item A walk visits about $O(\log n/\theta^2)$ cells, so the walk costs about $O(n\log n/\theta^2)$ instead of $O(n^2)$.
+\item A smaller $\theta$ opens more cells (more accurate, slower); a larger $m$ makes the tree shallower, but every opened leaf costs up to $m$ direct terms.
+\end{itemize}
+\head{Correctness}
+\begin{itemize}
+\item The four versions agree: $\beta$ and $F_{\mathrm{attr}}$ are bit-identical, and $F_{\mathrm{rep}}$, $Z$ and the gradient differ by at most $5\cdot10^{-14}$ (only the order of the sums changes).
+\item Against the reference, the relative error of $F_{\mathrm{rep}}$ is $8.1\cdot10^{-3}$ (k49, Amazon) and $5.9\cdot10^{-3}$ (DBLP), and that of $Z$ at most $5.1\cdot10^{-3}$.
+\end{itemize}
 
 %-------------------------------------------------------------------------------
 \section{Parallelization}
@@ -100,26 +117,33 @@ $F_{\mathrm{rep}}$ is $8.1\cdot10^{-3}$ (k49, Amazon) and $5.9\cdot10^{-3}$ (DBL
 \centering\footnotesize
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}XXX@{}}
 \toprule
-Phase & OpenMP & OpenCilk & Pthreads (own \code{par\_for}) \\
+Phase & OpenMP & OpenCilk & Pthreads (custom \code{par\_for}) \\
 \midrule
 $P$, rows & \code{parallel} region, one scratch row per thread, \code{for schedule(dynamic,256)} & \code{cilk\_for} over chunks of 256 rows, one scratch row per chunk & \code{par\_for}, chunks of 256, scratch row of thread \code{tid}\\
 $P$, symmetrize & \code{parallel for schedule(dynamic,1024)} & \code{cilk\_for} & \code{par\_for}, chunks of 1024\\
 Attraction & \code{parallel for schedule(dynamic,1024)} & \code{cilk\_for} & \code{par\_for}, chunks of 1024\\
-Tree build & \multicolumn{3}{p{0.75\linewidth}}{Same 3 steps in all models: (1) sequentially split the top cells until every pending cell has $\le4096$ points (the frontier);
-(2) build the subtrees of the frontier in parallel (\code{dynamic,1} / \code{cilk\_for} / \code{par\_for} chunk 1), each in a private cell array,
-sharing \code{perm}/\code{tmp} in disjoint ranges; (3) sequentially append the subtrees to the shared array, shifting their child indices.}\\
-Centers of mass & \code{task} per child of cells with $>4096$ points, \code{taskwait} & \code{cilk\_spawn} per child, \code{cilk\_sync} & collect the subtrees with $\le4096$ points, \code{par\_for} over them, then the top sequentially\\
+Tree build & \multicolumn{3}{p{0.75\linewidth}}{Same 3 steps in all models: (1) the top cells are split sequentially until every pending cell has $\le4096$ points (the frontier);
+(2) the subtrees of the frontier are built in parallel (\code{dynamic,1} / \code{cilk\_for} / \code{par\_for} chunk 1), each in a private cell array,
+with \code{perm}/\code{tmp} shared in disjoint ranges; (3) the subtrees are appended sequentially to the shared array, with shifted child indices.}\\
+Centers of mass & \code{task} per child of cells with $>4096$ points, \code{taskwait} & \code{cilk\_spawn} per child, \code{cilk\_sync} & subtrees with $\le4096$ points collected, \code{par\_for} over them, then the top cells sequentially\\
 B--H walk & \code{parallel for reduction(+:Z) schedule(dynamic,256)} & \code{cilk\_for} with a \code{cilk\_reducer} for $Z$ & \code{par\_for} chunk 256, partial $Z$ per thread, summed at the end\\
 \bottomrule
 \end{tabularx}
 \caption{How each phase is parallelized. Every loop is over nodes or points, so each iteration writes only its own output; the only shared sum is $Z$.}
 \label{tab:par}
 \end{table}
-\vspace{-0.3cm}
-Pthreads has no parallel loop, so we wrote \code{par\_for}: it starts $p-1$ threads, the calling thread works too, and every
-thread takes the next chunk from a shared atomic counter (\code{atomic\_fetch\_add}), i.e.\ dynamic scheduling; joining the threads
-is the barrier at the end. Dynamic scheduling everywhere is needed because the cost of a row is proportional to its degree (1 to 3{,}299
-in DBLP) and the cost of a walk depends on where the point lies.
+\vspace{-0.2cm}
+\head{The \code{par\_for} of the Pthreads version}
+\begin{itemize}
+\item Pthreads offers no parallel loop, so one was implemented: \code{par\_for} starts $p-1$ threads, and the calling thread works too.
+\item Every thread takes the next chunk from a shared atomic counter (\code{atomic\_fetch\_add}), i.e.\ dynamic scheduling.
+\item The join of the threads acts as the barrier at the end.
+\end{itemize}
+\head{Why dynamic scheduling}
+\begin{itemize}
+\item The cost of a row is proportional to its degree (1 to 3{,}299 in DBLP), and the cost of a walk depends on where the point lies.
+\item With static blocks, the thread that receives the long rows or the dense regions would finish last.
+\end{itemize}
 
 %-------------------------------------------------------------------------------
 \section{Results}
@@ -158,25 +182,33 @@ DBLP & sequential & 1.4047 & 0.0628 & 0.0434 & 0.0039 & 2.7906 & 4.3054 & 1.00\\
 \label{fig:speedup}
 \end{figure}
 
-\textbf{What limits the speedup.} The machine has \emph{two} physical cores. With $p=2$ all versions reach 1.9--2.2 on the total,
-close to ideal; going to $p=4$ adds only 25--40\%, because threads 3 and 4 are hyperthreads that share a core with threads 1 and 2.
-They help only where a core waits for memory, so the gain from $p=2$ to $p=4$ tells which phases are memory-latency bound:
+\head{What limits the speedup}
+The machine has \emph{two} physical cores.
 \begin{itemize}
-\item \textbf{B--H walk} (65--95\% of the time): 2.6--2.9 with $p=4$. Points are independent and each walk is a chain of dependent,
-irregular reads of the tree, so a hyperthread can run while the other waits. Dynamic chunks of 256 balance walks of different length.
-\item \textbf{$P$}: 2.4--2.8. On k49 it is compute-bound (bisection with \code{exp}); on the unweighted graphs it is a log and a
-binary search per edge. Chunks of 256 rows are small enough that the rows of degree 3{,}299 do not leave a thread idle.
-\item \textbf{Attraction}: 1.8--2.4. It streams \code{row}, $P$ and $y_j$ once, with 2 flops per byte: it is limited by memory bandwidth,
-which the two cores share. On k49 it takes 1\,ms, too short to gain more.
-\item \textbf{Tree build}: the worst, 1.1--1.8. Step (1) is sequential (Amdahl): the top cells hold all $n$ points and their counting
-sorts touch every point several times before any parallel work starts. The counting sort itself is memory-bound.
-OpenCilk is best here (1.55--1.79), because work stealing balances subtrees of very different size; part of its lead in all phases
-also comes from the compiler: with $p=1$ OpenCilk (clang) is up to 12\% faster than gcc (Amazon walk 1.89\,s vs 2.14\,s).
-\item \textbf{Centers of mass}: $<0.1\%$ of the time; at 0.1\,ms on k49 the timer resolution dominates.
+\item With $p=2$, all versions reach 1.9--2.2 on the total, close to ideal.
+\item Going to $p=4$ adds only 25--40\%, because threads 3 and 4 are hyperthreads that share a core with threads 1 and 2.
+They help only where a core waits for memory, so the gain from $p=2$ to $p=4$ shows which phases are memory-latency bound.
 \end{itemize}
-Across the graphs (\code{figures/time\_vs\_size.png}), the attraction follows the edges and the tree phases follow $n$, but the cost per unit
-is not constant: $P$ costs 164\,ns/edge on the weighted k49 and 46\,ns/edge on the unweighted graphs; the attraction 4.5\,ns/edge on
-Amazon (short rows, scattered $y_j$) and 2.1\,ns/edge on DBLP (long rows, nearby neighbors).
+Phase by phase:
+\begin{itemize}
+\item \textbf{B--H walk} (65--95\% of the time): 2.6--2.9 with $p=4$. The points are independent, and each walk is a chain of dependent,
+irregular reads of the tree, so one hyperthread can run while the other waits. Dynamic chunks of 256 balance walks of different length.
+\item \textbf{$P$}: 2.4--2.8. On k49 it is compute-bound (bisection with \code{exp}); on the unweighted graphs it is one logarithm and one
+binary search per edge. Chunks of 256 rows are small enough that the rows of degree 3{,}299 do not leave a thread idle.
+\item \textbf{Attraction}: 1.8--2.4. It streams \code{row}, $P$ and $y_j$ once, with 2 flops per byte, so it is limited by the memory bandwidth
+that the two cores share. On k49 it takes 1\,ms, too short to gain more.
+\item \textbf{Tree build}: the worst, 1.1--1.8. Step (1) is sequential (Amdahl): the top cells hold all $n$ points, and their counting
+sorts touch every point several times before any parallel work starts. The counting sort itself is memory-bound.
+OpenCilk is best here (1.55--1.79), because work stealing balances subtrees of very different size. Part of its lead in all phases
+comes from the compiler, however: with $p=1$, OpenCilk (clang) is up to 12\% faster than gcc (Amazon walk 1.89\,s against 2.14\,s).
+\item \textbf{Centers of mass}: below 0.1\% of the time; at 0.1\,ms on k49, the timer resolution dominates.
+\end{itemize}
+\head{Across the graphs (\code{figures/time\_vs\_size.png})}
+\begin{itemize}
+\item The attraction follows the edges and the tree phases follow $n$, but the cost per unit is not constant.
+\item $P$ costs 164\,ns/edge on the weighted k49 and 46\,ns/edge on the unweighted graphs.
+\item The attraction costs 4.5\,ns/edge on Amazon (short rows, scattered $y_j$) and 2.1\,ns/edge on DBLP (long rows, nearby neighbors).
+\end{itemize}
 
 \begin{figure}[!htbp]
 \centering
@@ -185,25 +217,35 @@ Amazon (short rows, scattered $y_j$) and 2.1\,ns/edge on DBLP (long rows, nearby
 \label{fig:direct}
 \end{figure}
 
-\textbf{Direct sum against Barnes--Hut (k49, Fig.~\ref{fig:direct}).} The parallel direct sum (OpenMP, \code{reduction}) takes 2.61\,s
-sequentially and 1.31\,s with $p=4$; Barnes--Hut takes 0.143\,s and 0.055\,s: it is \textbf{18$\times$ faster sequentially and
-24$\times$ with $p=4$}. The direct sum is faster below $n\approx360$ (sequential) and $n\approx650$ ($p=4$). The crossover moves up
-with $p$ because the direct sum is a perfectly balanced loop (2.0$\times$ with $p=2$), while for small $n$ the tree is mostly its
-sequential top. The direct sum gains nothing from hyperthreads (1.29\,s with $p=2$, 1.31\,s with $p=4$): it is compute-bound, and two
-hyperthreads share the same floating-point units.
-
-\textbf{Accuracy against time.} $\theta$ sets the accuracy, $m$ only the speed. On Amazon, $\theta=1$, $0.5$, $0.1$ give walks of 0.66, 2.3,
-30.5\,s and errors $4\cdot10^{-2}$, $8\cdot10^{-3}$, $7\cdot10^{-5}$; $\theta=0.5$ is the largest value within the $\sim10^{-2}$ tolerance.
-With $\theta=0$ (exact) the error is $1.2\cdot10^{-4}$, the accuracy of the reference itself, and the walk takes 7.5\,s on k49, 3$\times$
-the plain direct sum: the stack and the cells cost extra for the same $n^2$ terms. For $m$, every value from 8 to 32 is within 7\% of
-the best on all graphs; small $m$ makes the tree deep, large $m$ makes every opened leaf expensive.
+\head{Direct sum against Barnes--Hut (k49, Fig.~\ref{fig:direct})}
+\begin{itemize}
+\item The parallel direct sum (OpenMP, \code{reduction}) takes 2.61\,s sequentially and 1.31\,s with $p=4$; Barnes--Hut takes 0.143\,s and 0.055\,s.
+Barnes--Hut is therefore \textbf{18$\times$ faster sequentially and 24$\times$ faster with $p=4$}.
+\item The direct sum is faster below $n\approx360$ (sequential) and $n\approx650$ ($p=4$).
+\item The crossover moves up with $p$ because the direct sum is a perfectly balanced loop (2.0$\times$ with $p=2$), while for small $n$ the tree is mostly its sequential top.
+\item The direct sum gains nothing from hyperthreads (1.29\,s with $p=2$, 1.31\,s with $p=4$): it is compute-bound, and two hyperthreads share the same floating-point units.
+\end{itemize}
+\head{Accuracy against time}
+\begin{itemize}
+\item $\theta$ sets the accuracy; $m$ sets only the speed.
+\item On Amazon, $\theta=1$, $0.5$, $0.1$ give walks of 0.66, 2.3 and 30.5\,s, and errors of $4\cdot10^{-2}$, $8\cdot10^{-3}$ and $7\cdot10^{-5}$.
+$\theta=0.5$ is the largest value within the $\sim10^{-2}$ tolerance.
+\item With $\theta=0$ (exact), the error is $1.2\cdot10^{-4}$: this is the accuracy of the reference itself. The walk then takes 7.5\,s on k49,
+3$\times$ the plain direct sum, since the stack and the cells cost extra for the same $n^2$ terms.
+\item For $m$, every value from 8 to 32 is within 7\% of the best on all graphs: a small $m$ makes the tree deep, a large $m$ makes every opened leaf expensive.
+\end{itemize}
 
 %-------------------------------------------------------------------------------
 \section{Predict, then measure}
-Before running DBLP, we modelled each phase from the runs of k49 and Amazon (\code{results/prediction.txt}, committed before the
-measurement): $P$ and the attraction cost a constant time per edge, the build $\propto n\log n$, the centers $\propto n$, the walk
-$\propto n\times$(cells per point)$\times$(time per cell), with cells per point growing like $\log n$ (359, 529 $\Rightarrow$ 567);
-the unit costs come from Amazon, the large unweighted graph, and the speedups of each phase too.
+\head{Method}
+Before DBLP was run, each phase was modelled from the runs of k49 and Amazon. The prediction was committed to the repository
+before the measurement (\code{results/prediction.txt}).
+\begin{itemize}
+\item $P$ and the attraction: a constant time per edge.
+\item Tree build: $\propto n\log n$; centers of mass: $\propto n$.
+\item Walk: $\propto n\times$(cells per point)$\times$(time per cell), with the cells per point growing like $\log n$ (359, 529 $\Rightarrow$ 567).
+\item The unit costs, and the speedup of each phase, were taken from Amazon, the large unweighted graph.
+\end{itemize}
 
 \begin{figure}[!htbp]
 \centering
@@ -212,35 +254,47 @@ the unit costs come from Amazon, the large unweighted graph, and the speedups of
 \label{fig:pred}
 \end{figure}
 
-We predicted 5.29\,s sequentially and 1.96\,s with $p=4$, and measured \textbf{4.31\,s and 1.63\,s} (Fig.~\ref{fig:pred}).
-\textbf{$P$ was right} (1.41 vs 1.40\,s): without weights each edge costs the same on every graph. \textbf{The attraction was 2.2$\times$
-cheaper}: the cost per edge depends on the degree, which our model ignored; DBLP's average degree is 56 against 5.5, so the per-row work
-is shared by 10$\times$ more edges, and co-authors have nearby indices, so $y_j$ is often in cache. \textbf{The walk was 25\% cheaper}:
-cells per point were right (561 vs 567), but a cell cost 9.2\,ns instead of 12.1\,ns; DBLP's points are strongly clustered, so a walk
-touches fewer leaves and stays in cache. \textbf{The build was 25\% slower and did not speed up}, the opposite of what we wrote:
-clustered points leave more cells with $>4096$ points in the sequential top, and every cell does one more pass to check whether
-its points are identical.
+\head{Result}
+The prediction was 5.29\,s sequentially and 1.96\,s with $p=4$; the measurement was \textbf{4.31\,s and 1.63\,s} (Fig.~\ref{fig:pred}).
+\begin{itemize}
+\item \textbf{$P$ was predicted correctly} (1.41 against 1.40\,s): without weights, each edge costs the same on every graph.
+\item \textbf{The attraction was 2.2$\times$ cheaper.} The cost per edge depends on the degree, which the model ignored: the average degree of DBLP
+is 56 against 5.5, so the per-row work is shared by 10$\times$ more edges, and co-authors have nearby indices, so $y_j$ is often in cache.
+\item \textbf{The walk was 25\% cheaper.} The cells per point were right (561 against 567), but a cell cost 9.2\,ns instead of 12.1\,ns:
+the points of DBLP are strongly clustered, so a walk touches fewer leaves and stays in cache.
+\item \textbf{The build was 25\% slower and did not speed up}, contrary to the written expectation. Clustered points leave more cells with
+more than 4096 points in the sequential top, and every cell makes one more pass to check whether its points are identical.
+\end{itemize}
 
 %-------------------------------------------------------------------------------
 \section{One bug}
 \label{sec:bug}
-\textbf{Noticed.} Our test \code{test\_tree} checks that every point lies inside its leaf, that the leaves hold $n$ points and that the
-root's center of mass is the mean of $Y$. On k49 and Amazon it reported 0 problems; on DBLP it reported 3{,}581, with cells at the
-maximum depth 50, and the tree had 443k cells for 540k points. \textbf{Found.} The problems were all in cells at the depth limit, and the points in those cells were
-\emph{identical}. DBLP's $Y_0$ contains 244{,}139 points that coincide with another point. Identical points can never be separated,
-so the cell was split 50 times, down to $h\approx2^{-50}h_{\mathrm{root}}$; at that size the rounding error of the cell centers
-exceeded our absolute tolerance of $10^{-12}$, and the check reported correct points as outside their cell. \textbf{Fixed.} A cell whose
-points are all identical becomes a leaf, and the tolerance of the check is relative to $h_{\mathrm{root}}$. The test reports 0 problems
-on all graphs, the tree has 195k cells instead of 443k, and the build is 2$\times$ faster.
+\begin{itemize}
+\item \textbf{How it was noticed.} The test \code{test\_tree} checks that every point lies inside its leaf, that the leaves hold $n$ points, and that the
+center of mass of the root is the mean of $Y$. On k49 and Amazon it reported 0 problems; on DBLP it reported 3{,}581, with cells at the
+maximum depth of 50, and the tree had 443k cells for 540k points.
+\item \textbf{How it was found.} All the problems were in cells at the depth limit, and the points in those cells were \emph{identical}:
+the $Y_0$ of DBLP contains 244{,}139 points that coincide with another point. Identical points can never be separated, so such a cell was split
+50 times, down to $h\approx2^{-50}h_{\mathrm{root}}$. At that size the rounding error of the cell centers exceeded the absolute tolerance
+of $10^{-12}$, and the check reported correct points as lying outside their cell.
+\item \textbf{How it was fixed.} A cell whose points are all identical becomes a leaf, and the tolerance of the check is now relative to $h_{\mathrm{root}}$.
+\item \textbf{Outcome.} The test reports 0 problems on all graphs, the tree has 195k cells instead of 443k, and the build is 2$\times$ faster.
+\end{itemize}
 
 %-------------------------------------------------------------------------------
 \section{Use of AI}
-We used Claude (Anthropic) throughout: to explain t-SNE, the CSC format, quadtrees and Barnes--Hut step by step; to write the code
-of all four versions, the tests and the measurement and plot scripts, with every file explained before use; and to draft this report.
-We ran every program, checked the versions against each other and against the reference, and chose the experiments.
-What it got wrong and we had to catch: (1) it told us to remove the result files (\code{.bin}) from the repository to keep it small,
-although the assignment asks to save $\beta$, $F_{\mathrm{attr}}$, $F_{\mathrm{rep}}$ and $Z$ for each graph; we caught it by re-reading
-the assignment. (2) Its first compile command assumed \code{pkg-config} for \code{matio} and did not link on our machine.
-(3) Its first tree did not handle identical points (Section~\ref{sec:bug}); our test found it.
+\begin{itemize}
+\item \textbf{Tool.} Claude (Anthropic).
+\item \textbf{What it was used for.} It assisted with the code of the four versions, the tests and the measurement and plot scripts, and with the
+explanation and understanding of t-SNE, the CSC format, quadtrees, Barnes--Hut and the three parallel models, step by step and file by file.
+It also assisted with the drafting of this report.
+\item \textbf{What was done and checked by the author.} Every program was run, the versions were checked against each other and against the
+reference, and the experiments and their parameters were chosen.
+\item \textbf{What it got wrong, and how it was caught.}
+(1) It suggested removing the result files (\code{.bin}) from the repository to keep it small, although the assignment asks for $\beta$,
+$F_{\mathrm{attr}}$, $F_{\mathrm{rep}}$ and $Z$ to be saved for each graph; this was caught by re-reading the assignment.
+(2) Its first compile command assumed \code{pkg-config} for \code{matio} and did not link on the machine used.
+(3) Its first tree did not handle identical points (Section~\ref{sec:bug}); this was caught by the test.
+\end{itemize}
 
 \end{document}
