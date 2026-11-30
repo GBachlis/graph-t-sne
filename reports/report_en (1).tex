@@ -77,7 +77,7 @@ OpenCilk 3.0, all with \code{-O3}. Every time reported is the median of 5 runs o
 \textbf{Graph and $P$.} The graph's sparse adjacency matrix, $W$, is kept in CSC format (\code{colptr}, \code{row}, \code{val}), so that the neighbors of $i$ are at
 positions $k\in[\code{colptr}[i],\code{colptr}[i{+}1])$. $P$ is stored in an array aligned with \code{val}: $P[k]$ belongs to
 the same edge as \code{val}[k], so no second sparse structure is needed. For each row, $\beta_i$ is found by bisection
-so that the entropy of $p_{\cdot|i}\propto(w_{ij}/w_{\max})^{\beta_i}$ equals $\log\min(u,d_i)$ while u=10. An upper bound is first found by
+so that the entropy of $p_{\cdot|i}\propto(w_{ij}/w_{\max})^{\beta_i}$ equals $\log\min(u,d_i)$, with $u=10$. An upper bound is first found by
 doubling and the bisection stops when $|H-H^*|<10^{-5}$. Also, dividing by $w_{\max}$ every power is $\le1$, and no overflow can occur.
 A row with all weights equal, or with $d_i\le u$, is uniform for every $\beta$, there the bisection is skipped and $\beta_i=0$.
 Finally for the symmetrization $p_{ij}=(p_{j|i}+p_{i|j})/2n$, the value $p_{i|j}$ is found by binary search in the sorted row $j$.
@@ -170,8 +170,8 @@ DBLP & sequential & 1.4047 & 0.0628 & 0.0434 & 0.0039 & 2.7906 & 4.3054 & 1.00\\
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.84\linewidth]{speedup_vs_p.png}\\[2pt]
-\includegraphics[width=0.84\linewidth]{speedup_by_phase.png}
+\includegraphics[width=0.76\linewidth]{speedup_vs_p.png}\\[2pt]
+\includegraphics[width=0.76\linewidth]{speedup_by_phase.png}
 \caption{Top: speedup of the total time against $p$. Bottom: speedup of each phase with $p=4$.}
 \label{fig:speedup}
 \end{figure}
@@ -198,7 +198,7 @@ Amazon (short rows, scattered $y_j$) and 2.1\,ns/edge on DBLP (long rows, nearby
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.68\linewidth]{direct_vs_bh.png}
+\includegraphics[width=0.6\linewidth]{direct_vs_bh.png}
 \caption{Direct $O(n^2)$ repulsion against Barnes--Hut (tree, centers and walk) on the first $n$ points of k49.}
 \label{fig:direct}
 \end{figure}
@@ -225,7 +225,7 @@ The unit costs, as well as the speedup of each phase, were taken from Amazon, th
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.68\linewidth]{prediction_dblp.png}
+\includegraphics[width=0.52\linewidth]{prediction_dblp.png}
 \caption{DBLP: predicted against measured time per phase.}
 \label{fig:pred}
 \end{figure}
