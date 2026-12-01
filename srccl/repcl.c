@@ -47,6 +47,17 @@ static double bh_point(const tree_t *T, const double *Y, int64_t i, double theta
   while (top > 0) {
     const node_t *nd = &T->nodes[stack[--top]];   /* βγάλε ένα κελί από τη στοίβα */
     vis++;
+    if (nd->same) {                                /* φύλλο με N ίδια σημεία: ΑΚΡΙΒΩΣ ένα σώμα */
+      double N = (double)(nd->end - nd->start);
+      int64_t j0 = T->perm[nd->start];
+      double ex = xi - Y[2 * j0], ey = yi - Y[2 * j0 + 1];
+      if (ex == 0 && ey == 0) { zi += N - 1; continue; }  /* το i είναι ένα από αυτά: q = 1, δύναμη 0 */
+      double q = 1.0 / (1.0 + ex * ex + ey * ey);
+      zi += N * q;
+      fx += N * q * q * ex;
+      fy += N * q * q * ey;
+      continue;
+    }
     double dx = xi - nd->comx, dy = yi - nd->comy;
     double d2 = dx * dx + dy * dy;                 /* απόσταση² από το κέντρο μάζας */
     double r2 = 8.0 * nd->h * nd->h;               /* διαγώνιος² = (2h·√2)² = 8h² */

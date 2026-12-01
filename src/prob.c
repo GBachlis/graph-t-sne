@@ -30,6 +30,7 @@ static double entropy(const double *l, int64_t d, double beta, double *p) {
 
 /* Μία γραμμή: βάρη w[0..d-1] -> πιθανότητες p[0..d-1], επιστρέφει το β. */
 static double row_P(const double *w, int64_t d, double u, double *l, double *p) {
+  if (d == 0) return 0.0;                 /* απομονωμένος κόμβος: καμία ακμή, τίποτα να υπολογιστεί */
   double wmax = w[0];
   for (int64_t j = 1; j < d; j++) if (w[j] > wmax) wmax = w[j];
   int all_equal = 1;
@@ -89,7 +90,9 @@ void compute_P(const graph_t *W, double u, double *beta, double *P) {
   for (int64_t i = 0; i < n; i++)
     for (int64_t k = W->colptr[i]; k < W->colptr[i + 1]; k++) {
       int64_t j = W->row[k];
-      P[k] = (Pc[k] + Pc[find(W, j, i)]) / (2.0 * n);
+      int64_t kk = find(W, j, i);                 /* η αντίστροφη ακμή (j, i) */
+      double pij = kk >= 0 ? Pc[kk] : 0.0;         /* λείπει (μη συμμετρικός γράφος): 0 */
+      P[k] = (Pc[k] + pij) / (2.0 * n);
     }
   free(l); free(Pc);
 }

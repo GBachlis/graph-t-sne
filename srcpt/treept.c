@@ -31,6 +31,7 @@ static int64_t new_node(tree_t *T, double cx, double cy, double h, int64_t start
   c->start = start; c->end = end;
   for (int q = 0; q < 4; q++) c->child[q] = -1;   /* ακόμα χωρίς παιδιά */
   c->comx = c->comy = 0;
+  c->same = 0;
   return T->count++;
 }
 
@@ -57,7 +58,7 @@ static void build_rec(tree_t *T, const double *Y, int64_t c, int depth, frontier
     int64_t i = T->perm[k];
     if (Y[2 * i] != Y[2 * i0] || Y[2 * i + 1] != Y[2 * i0 + 1]) same = 0;
   }
-  if (same) return;
+  if (same) { T->nodes[c].same = 1; return; }
 
   double cx = T->nodes[c].cx, cy = T->nodes[c].cy, h = T->nodes[c].h;
 
@@ -139,6 +140,7 @@ static void build_parallel(tree_t *T, const double *Y) {
       for (int q = 0; q < 4; q++)
         if (sub[f][0].child[q] >= 0) T->nodes[F.cell[f]].child[q] = sub[f][0].child[q] + off;
     }
+    T->nodes[F.cell[f]].same = sub[f][0].same;    /* ίσως είναι φύλλο με ίδια σημεία */
     free(sub[f]);
   }
   free(sub); free(subcount); free(F.cell); free(F.depth);

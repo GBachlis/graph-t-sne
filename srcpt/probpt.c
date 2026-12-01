@@ -31,6 +31,7 @@ static double entropy(const double *l, int64_t d, double beta, double *p) {
 
 /* Μία γραμμή: βάρη w[0..d-1] -> πιθανότητες p[0..d-1], επιστρέφει το β. */
 static double row_P(const double *w, int64_t d, double u, double *l, double *p) {
+  if (d == 0) return 0.0;                 /* απομονωμένος κόμβος: καμία ακμή, τίποτα να υπολογιστεί */
   double wmax = w[0];
   for (int64_t j = 1; j < d; j++) if (w[j] > wmax) wmax = w[j];
   int all_equal = 1;
@@ -98,7 +99,9 @@ static void sym_range(int64_t lo, int64_t hi, int tid, void *arg) {
   for (int64_t i = lo; i < hi; i++)
     for (int64_t k = W->colptr[i]; k < W->colptr[i + 1]; k++) {
       int64_t j = W->row[k];
-      a->P[k] = (a->Pc[k] + a->Pc[find(W, j, i)]) / (2.0 * W->n);
+      int64_t kk = find(W, j, i);                 /* η αντίστροφη ακμή (j, i) */
+      double pij = kk >= 0 ? a->Pc[kk] : 0.0;      /* λείπει (μη συμμετρικός γράφος): 0 */
+      a->P[k] = (a->Pc[k] + pij) / (2.0 * W->n);
     }
 }
 

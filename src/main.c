@@ -67,7 +67,14 @@ int main(int argc, char **argv) {
     return 1;
   }
   graph_t W; state_t S; ref_t R;
-  if (read_graph(argv[1], &W) || read_state(argv[1], &S) || read_ref(argv[1], &R)) return 1;
+  if (read_graph(argv[1], &W) || read_state(argv[1], &S)) return 1;
+  /* Το reference είναι προαιρετικό: για έναν νέο γράφο μπορεί να μην υπάρχει. */
+  char refpath[4096];
+  snprintf(refpath, sizeof refpath, "%s-ref.mat", argv[1]);
+  FILE *rf = fopen(refpath, "rb");
+  int have_ref = 0;
+  memset(&R, 0, sizeof R);
+  if (rf) { fclose(rf); have_ref = (read_ref(argv[1], &R) == 0); }
   int m = argc > 2 ? atoi(argv[2]) : 16;
   double theta = argc > 3 ? atof(argv[3]) : S.theta;
   int reps = argc > 4 ? atoi(argv[4]) : 1;
@@ -114,11 +121,14 @@ int main(int argc, char **argv) {
   for (int p = 0; p < NPH; p++) { tm[p] = median(t[p], reps); total += tm[p]; }
 
   /* ---- σύγκριση με την αναφορά ---- */
-  double eb = 0;
-  for (int64_t i = 0; i < n; i++) eb = fmax(eb, fabs(beta[i] - R.beta[i]));
-  double ea = rel_err(Fattr, R.Fattr, 2 * n);
-  double er = rel_err(Frep, R.Frep, 2 * n);
-  double ez = fabs(Z - R.Z) / R.Z;
+  double eb = NAN, ea = NAN, er = NAN, ez = NAN;      /* NAN = δεν υπάρχει reference */
+  if (have_ref) {
+    eb = 0;
+    for (int64_t i = 0; i < n; i++) eb = fmax(eb, fabs(beta[i] - R.beta[i]));
+    ea = rel_err(Fattr, R.Fattr, 2 * n);
+    er = rel_err(Frep, R.Frep, 2 * n);
+    ez = fabs(Z - R.Z) / R.Z;
+  }
   double cpp = (double)visits / n;
 
   printf("\n=== tsne_%s: %s ===\n", version, gname);
@@ -127,6 +137,7 @@ int main(int argc, char **argv) {
   printf("  %-26s %12s\n", "phase", "time (s)");
   for (int p = 0; p < NPH; p++) printf("  %-26s %12.4f\n", phase_name[p], tm[p]);
   printf("  %-26s %12.4f\n\n", "total", total);
+  if (!have_ref) printf("  (no %s: errors not computed)\n", refpath);
   printf("  %-26s %12s    %s\n", "check vs reference", "error", "expected");
   printf("  %-26s %12.2e    %s\n", "beta (max abs)", eb, "~1e-4 weighted, 0 unweighted");
   printf("  %-26s %12.2e    %s\n", "F_attr (rel)", ea, "~1e-5 weighted, 0 unweighted");
