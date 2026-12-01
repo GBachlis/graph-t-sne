@@ -1,7 +1,7 @@
 graph coPapersDBLP
 n 540486
 nnz 30491458
-Z 37361174487.724503
+Z 37361174487.724495
 m 16
 theta 0.5
 # beta.bin: n doubles. Fattr.bin, Frep.bin, grad.bin: 2n doubles,
